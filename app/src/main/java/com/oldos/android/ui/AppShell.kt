@@ -1,5 +1,9 @@
 package com.oldos.android.ui
 
+import android.view.ViewGroup
+import android.webkit.WebChromeClient
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -10,6 +14,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -19,9 +26,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -118,7 +129,72 @@ private fun GroupedList(groups: List<List<Pair<String, String?>>>, modifier: Mod
 
 @Composable private fun MailApp() { Column(Modifier.fillMaxSize()) { IOSNavBar("Inbox", right = "Edit"); LazyColumn(Modifier.fillMaxSize().background(Color.White)) { items(listOf(Triple("Apple","Welcome to iPhone","Get started with your new device..."), Triple("John Appleseed","Dinner tomorrow?","Hey, are we still on for dinner..."), Triple("App Store","Your receipt","Thank you for your purchase..."))) { (f,s,p)-> Column(Modifier.fillMaxWidth().padding(14.dp)) { Text(f, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color(0xFF111111)); Text(s, fontSize=15.sp, color=Color(0xFF111111)); Text(p, fontSize=14.sp, color=Color(0xFF777777)) }; Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFDADADA))) } } } }
 
-@Composable private fun SafariApp() { Column(Modifier.fillMaxSize().background(Color(0xFFDEDEDE))) { Box(Modifier.fillMaxWidth().height(58.dp).background(Brush.verticalGradient(listOf(Color(0xFFCDD6DF), Color(0xFF9CAAB8)))).padding(8.dp), contentAlignment = Alignment.Center) { Box(Modifier.fillMaxWidth().height(36.dp).clip(RoundedCornerShape(8.dp)).background(Color.White).border(1.dp, Color(0xFF8A96A3), RoundedCornerShape(8.dp)), contentAlignment = Alignment.CenterStart) { Text("  google.com", color = Color(0xFF555555), fontSize = 15.sp) } }; Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Column(horizontalAlignment = Alignment.CenterHorizontally) { Text("Google", fontSize = 44.sp, fontWeight = FontWeight.Bold, color = Color(0xFF555555)); Spacer(Modifier.height(16.dp)); Box(Modifier.fillMaxWidth(0.85f).height(40.dp).clip(RoundedCornerShape(6.dp)).background(Color.White).border(1.dp, Color(0xFFBBBBBB), RoundedCornerShape(6.dp))) } } } }
+@Composable
+private fun SafariApp() {
+    var urlInput by remember { mutableStateOf("https://www.google.com") }
+    var currentUrl by remember { mutableStateOf("https://www.google.com") }
+    var webView by remember { mutableStateOf<WebView?>(null) }
+
+    Column(Modifier.fillMaxSize().background(Color(0xFFDEDEDE))) {
+        Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFFCDD6DF), Color(0xFF9CAAB8)))).padding(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                SmallNavBtn("◀") { webView?.takeIf { it.canGoBack() }?.goBack() }
+                SmallNavBtn("▶") { webView?.takeIf { it.canGoForward() }?.goForward() }
+                SmallNavBtn("↻") { webView?.reload() }
+                Box(Modifier.weight(1f).height(34.dp).clip(RoundedCornerShape(8.dp)).background(Color.White).border(1.dp, Color(0xFF8A96A3), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp), contentAlignment = Alignment.CenterStart) {
+                    BasicTextField(
+                        value = urlInput,
+                        onValueChange = { urlInput = it },
+                        singleLine = true,
+                        textStyle = TextStyle(color = Color(0xFF333333), fontSize = 14.sp),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
+                        keyboardActions = KeyboardActions(onGo = {
+                            val target = if (urlInput.startsWith("http://") || urlInput.startsWith("https://")) urlInput else "https://${urlInput}"
+                            currentUrl = target
+                            webView?.loadUrl(target)
+                        }),
+                        cursorBrush = SolidColor(Color(0xFF333333)),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                SmallNavBtn("Go") {
+                    val target = if (urlInput.startsWith("http://") || urlInput.startsWith("https://")) urlInput else "https://${urlInput}"
+                    currentUrl = target
+                    webView?.loadUrl(target)
+                }
+            }
+        }
+        AndroidView(
+            factory = { ctx ->
+                WebView(ctx).apply {
+                    layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
+                    settings.loadWithOverviewMode = true
+                    settings.useWideViewPort = true
+                    webViewClient = object : WebViewClient() {
+                        override fun onPageFinished(view: WebView?, url: String?) {
+                            if (url != null) urlInput = url
+                        }
+                    }
+                    webChromeClient = WebChromeClient()
+                    loadUrl(currentUrl)
+                    webView = this
+                }
+            },
+            modifier = Modifier.fillMaxSize()
+        )
+    }
+}
+
+@Composable
+private fun SmallNavBtn(text: String, onClick: () -> Unit) {
+    Box(
+        Modifier.height(30.dp).clip(RoundedCornerShape(6.dp)).background(Brush.verticalGradient(listOf(Color(0xFFF2F2F2), Color(0xFFC8CDD2))))
+            .border(1.dp, Color(0xFF8A96A3), RoundedCornerShape(6.dp)).clickable { onClick() }.padding(horizontal = 8.dp),
+        contentAlignment = Alignment.Center
+    ) { Text(text, fontSize = 13.sp, color = Color(0xFF333333), fontWeight = FontWeight.Bold) }
+}
 
 @Composable private fun MessagesApp() { Column(Modifier.fillMaxSize().background(Color(0xFFDCE4EE))) { IOSNavBar("Messages", right = "Compose"); LazyColumn(Modifier.weight(1f).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { item { Bubble("Hey! Welcome to OldOS on Android.", false) }; item { Bubble("This looks like iOS 4!", true) }; item { Bubble("That's the idea - rebuilt in Jetpack Compose.", false) } }; Box(Modifier.fillMaxWidth().height(44.dp).background(Brush.verticalGradient(listOf(Color(0xFFD6DCE3), Color(0xFFB7C0CA)))).padding(6.dp)) { Box(Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)).background(Color.White).border(1.dp, Color(0xFF999999), RoundedCornerShape(16.dp))) } } }
 
@@ -146,7 +222,38 @@ private fun GroupedList(groups: List<List<Pair<String, String?>>>, modifier: Mod
 
 @Composable private fun VoiceMemosApp() { Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF2B5D8F), Color(0xFF1A3550))))) { IOSNavBar("Voice Memos"); Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Column(horizontalAlignment = Alignment.CenterHorizontally) { Box(Modifier.size(160.dp).clip(CircleShape).background(Color(0x44FFFFFF)).border(2.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) { Box(Modifier.size(52.dp).clip(CircleShape).background(Color.Red)) }; Spacer(Modifier.height(16.dp)); Text("00:00.00", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Light) } } } }
 
-@Composable private fun YouTubeApp() { Column(Modifier.fillMaxSize().background(Color(0xFF2B2B2B))) { IOSNavBar("YouTube"); LazyColumn(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { items(listOf("Old iOS 4 Demo","Retro UI Design","SwiftUI vs Compose")) { title -> Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Color(0xFF3A3A3A))) { Box(Modifier.fillMaxWidth().height(140.dp).background(Color(0xFF555555)), contentAlignment = Alignment.Center) { Text("▶", color = Color.White, fontSize = 34.sp) }; Text(title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(10.dp)) } } } } }
+@Composable
+private fun YouTubeApp() {
+    var webView by remember { mutableStateOf<WebView?>(null) }
+    var currentUrl by remember { mutableStateOf("https://piped.video") }
+    Column(Modifier.fillMaxSize().background(Color.Black)) {
+        IOSNavBar("YouTube")
+        Row(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFF444444), Color(0xFF222222)))).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            SmallNavBtn("◀") { webView?.takeIf { it.canGoBack() }?.goBack() }
+            SmallNavBtn("▶") { webView?.takeIf { it.canGoForward() }?.goForward() }
+            SmallNavBtn("Home") { currentUrl = "https://piped.video"; webView?.loadUrl(currentUrl) }
+            Spacer(Modifier.weight(1f))
+            Text("Piped", color = Color(0xFFCCCCCC), fontSize = 12.sp)
+        }
+        AndroidView(
+            factory = { ctx ->
+                WebView(ctx).apply {
+                    layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
+                    settings.loadWithOverviewMode = true
+                    settings.useWideViewPort = true
+                    settings.mediaPlaybackRequiresUserGesture = false
+                    webViewClient = WebViewClient()
+                    webChromeClient = WebChromeClient()
+                    loadUrl(currentUrl)
+                    webView = this
+                }
+            },
+            modifier = Modifier.fillMaxSize()
+        )
+    }
+}
 
 @Composable private fun ClockApp() { Column(Modifier.fillMaxSize().background(Color.Black)) { IOSNavBar("World Clock", right = "+", left = "Edit"); listOf("Cupertino" to "9:41 AM","New York" to "12:41 PM","London" to "5:41 PM","Tokyo" to "1:41 AM").forEach { (city,time)-> Row(Modifier.fillMaxWidth().height(72.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) { Text(city, color = Color.White, fontSize = 24.sp, modifier = Modifier.weight(1f)); Text(time, color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Light) }; Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF333333))) }; Spacer(Modifier.weight(1f)); BottomTabs(listOf("World Clock","Alarm","Stopwatch","Timer"), 0) } }
 
