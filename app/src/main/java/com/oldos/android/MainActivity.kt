@@ -53,6 +53,7 @@ fun OldOSApp() {
         when (os.screen) {
             Screen.LOCK -> LockScreen(onUnlock = { os.unlock() })
             Screen.HOME -> HomeScreen(os = os)
+            Screen.MULTITASKING -> HomeScreen(os = os)
             Screen.APP -> Box(
                 Modifier.graphicsLayer {
                     scaleX = appScale

@@ -36,46 +36,45 @@ fun HomeScreen(os: OSState) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(Color(0xFF0B2B4A), Color(0xFF174A7A), Color(0xFF2A6A9E), Color(0xFF0A1E33))
-                )
-            )
+            .background(Brush.verticalGradient(listOf(Color(0xFF0B2B4A), Color(0xFF174A7A), Color(0xFF2A6A9E), Color(0xFF0A1E33))))
     ) {
         Column(Modifier.fillMaxSize()) {
             StatusBar(locked = false)
-            HorizontalPager(
-                state = pagerState,
-                modifier = Modifier.weight(1f).fillMaxWidth()
-            ) { page ->
-                val apps = layout.pages[page]
-                Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp)) {
-                    val rows = apps.chunked(4)
-                    rows.forEach { row ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            row.forEach { id ->
-                                IconCell(AppRegistry.get(id), onClick = { os.openApp(id) })
+            Box(Modifier.weight(1f)) {
+                HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
+                    val nodes = layout.pages[page]
+                    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp)) {
+                        nodes.chunked(4).forEach { row ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                row.forEach { node ->
+                                    when (node) {
+                                        is HomeNode.App -> IconCell(AppRegistry.get(node.id), onClick = { os.openApp(node.id) })
+                                        is HomeNode.Folder -> FolderIcon(node, onClick = { os.openFolder = node })
+                                    }
+                                }
+                                repeat(4 - row.size) { Spacer(Modifier.width(74.dp)) }
                             }
-                            repeat(4 - row.size) { Spacer(Modifier.width(74.dp)) }
+                            Spacer(Modifier.height(18.dp))
                         }
-                        Spacer(Modifier.height(18.dp))
                     }
+                }
+
+                if (os.openFolder != null) {
+                    FolderOverlay(folder = os.openFolder!!, onClose = { os.openFolder = null }, onOpenApp = { os.openApp(it) })
+                }
+                if (os.screen == Screen.MULTITASKING) {
+                    MultitaskingBar(os = os)
                 }
             }
 
-            // Page dots
             Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.Center) {
                 repeat(layout.pages.size) { i ->
-                    Box(
-                        Modifier.size(7.dp).clip(CircleShape)
-                            .background(if (pagerState.currentPage == i) Color.White else Color.White.copy(alpha = 0.35f))
-                    )
+                    Box(Modifier.size(7.dp).clip(CircleShape).background(if (pagerState.currentPage == i) Color.White else Color.White.copy(alpha = 0.35f)))
                     if (i < layout.pages.size - 1) Spacer(Modifier.width(7.dp))
                 }
             }
-
             Dock(apps = layout.dock.map { AppRegistry.get(it) }, onOpen = { os.openApp(it) })
-            HomeBar(onClick = { os.goHome() })
+            HomeBar(onClick = { if (os.openFolder != null) os.openFolder = null else if (os.screen == Screen.MULTITASKING) os.toggleMultitasking() else os.goHome() }, onLongClick = { os.toggleMultitasking() })
         }
     }
 }
@@ -93,78 +92,109 @@ fun IconCell(app: AppDef, onClick: () -> Unit, inDock: Boolean = false) {
                 .clip(RoundedCornerShape(14.dp))
                 .background(Brush.verticalGradient(listOf(app.color, darken(app.color, 0.25f))))
                 .drawBehind {
-                    // gloss
-                    drawRect(
-                        Brush.verticalGradient(
-                            listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.08f), Color.Transparent),
-                            startY = 0f, endY = size.height * 0.55f
-                        )
-                    )
-                    // top shine line
+                    drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.08f), Color.Transparent), startY = 0f, endY = size.height * 0.55f))
                     drawLine(Color.White.copy(alpha = 0.35f), Offset(4f, 1f), Offset(size.width - 4f, 1f), 1.5f)
                 },
             contentAlignment = Alignment.Center
         ) {
-            val darkText = app.color == Color(0xFFF7F7F7) || app.color == Color(0xFFF7E06B) || app.color == Color(0xFFECE6D8) || app.color == Color(0xFFE8D9A8) || app.color == Color(0xFFFFD54A)
-            Text(
-                text = app.iconText,
-                fontSize = if (app.iconText.length <= 2) 20.sp else 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (darkText) Color(0xFF333333) else Color.White,
-                textAlign = TextAlign.Center
-            )
+            Text(app.icon, fontSize = if (app.icon.length <= 2) 20.sp else 18.sp, fontWeight = FontWeight.Bold, color = if (app.darkText) Color(0xFF333333) else Color.White, textAlign = TextAlign.Center)
         }
         Spacer(Modifier.height(4.dp))
-        Text(
-            text = app.label,
-            color = Color.White,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-            style = TextStyle(shadow = Shadow(Color.Black.copy(alpha = 0.9f), Offset(0f, 2f), 2f))
-        )
+        Text(app.label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, style = TextStyle(shadow = Shadow(Color.Black.copy(alpha = 0.9f), Offset(0f, 2f), 2f)))
+    }
+}
+
+@Composable
+private fun FolderIcon(folder: HomeNode.Folder, onClick: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(74.dp).clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) { onClick() }) {
+        Box(
+            Modifier.size(60.dp).shadow(6.dp, RoundedCornerShape(14.dp), clip = false).clip(RoundedCornerShape(14.dp))
+                .background(Brush.verticalGradient(listOf(Color(0xFF7E8FA3), Color(0xFF556577))))
+                .padding(5.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                folder.apps.take(9).chunked(3).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        row.forEach { id ->
+                            val a = AppRegistry.get(id)
+                            Box(Modifier.size(14.dp).clip(RoundedCornerShape(3.dp)).background(a.color))
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(folder.name, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(shadow = Shadow(Color.Black.copy(alpha = 0.9f), Offset(0f, 2f), 2f)))
+    }
+}
+
+@Composable
+private fun FolderOverlay(folder: HomeNode.Folder, onClose: () -> Unit, onOpenApp: (String) -> Unit) {
+    Box(Modifier.fillMaxSize().background(Color(0x99000000)).clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) { onClose() }, contentAlignment = Alignment.TopCenter) {
+        Column(
+            Modifier.padding(top = 70.dp, start = 18.dp, end = 18.dp).clip(RoundedCornerShape(18.dp))
+                .background(Brush.verticalGradient(listOf(Color(0xFFE9EDF2), Color(0xFFB8C3CF))))
+                .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) {}
+                .padding(16.dp)
+        ) {
+            Text(folder.name, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color(0xFF4A5968), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+            Spacer(Modifier.height(12.dp))
+            folder.apps.chunked(4).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    row.forEach { id -> IconCell(AppRegistry.get(id), onClick = { onOpenApp(id) }) }
+                    repeat(4 - row.size) { Spacer(Modifier.width(74.dp)) }
+                }
+                Spacer(Modifier.height(12.dp))
+            }
+        }
     }
 }
 
 @Composable
 private fun Dock(apps: List<AppDef>, onOpen: (String) -> Unit) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(104.dp)
-    ) {
-        // Dock shelf
+    Box(Modifier.fillMaxWidth().height(104.dp)) {
         Box(
-            Modifier
-                .fillMaxWidth()
-                .height(96.dp)
-                .align(Alignment.BottomCenter)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(Color(0x66FFFFFF), Color(0x22FFFFFF), Color(0x44B0C4D8))
-                    )
-                )
+            Modifier.fillMaxWidth().height(96.dp).align(Alignment.BottomCenter)
+                .background(Brush.verticalGradient(listOf(Color(0x66FFFFFF), Color(0x22FFFFFF), Color(0x44B0C4D8))))
                 .drawBehind {
                     drawLine(Color.White.copy(alpha = 0.7f), Offset(0f, 0f), Offset(size.width, 0f), 2f)
                     drawLine(Color.White.copy(alpha = 0.25f), Offset(0f, 2f), Offset(size.width, 2f), 1f)
                 }
         )
-        Row(
-            modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter).padding(top = 4.dp, start = 14.dp, end = 14.dp),
-            horizontalArrangement = Arrangement.SpaceAround
-        ) {
+        Row(Modifier.fillMaxWidth().align(Alignment.TopCenter).padding(top = 4.dp, start = 14.dp, end = 14.dp), horizontalArrangement = Arrangement.SpaceAround) {
             apps.forEach { app -> IconCell(app, onClick = { onOpen(app.id) }, inDock = true) }
         }
     }
 }
 
-private fun darken(color: Color, amount: Float): Color {
-    return Color(
-        red = (color.red * (1 - amount)).coerceIn(0f, 1f),
-        green = (color.green * (1 - amount)).coerceIn(0f, 1f),
-        blue = (color.blue * (1 - amount)).coerceIn(0f, 1f),
-        alpha = color.alpha
-    )
+@Composable
+private fun MultitaskingBar(os: OSState) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+        Column(
+            Modifier.fillMaxWidth().height(120.dp)
+                .background(Brush.verticalGradient(listOf(Color(0xCC2A2A2A), Color(0xEE111111))))
+                .padding(top = 8.dp, start = 12.dp, end = 12.dp)
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                val apps = if (os.recentApps.isEmpty()) listOf("Settings", "Mail", "Safari", "iPod") else os.recentApps.take(4)
+                apps.forEach { id ->
+                    val app = AppRegistry.get(id)
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) { os.openApp(id) }) {
+                        Box(Modifier.size(52.dp).clip(RoundedCornerShape(12.dp)).background(app.color), contentAlignment = Alignment.Center) {
+                            Text(app.icon, color = if (app.darkText) Color(0xFF333333) else Color.White, fontWeight = FontWeight.Bold)
+                        }
+                        Spacer(Modifier.height(2.dp))
+                        Text(app.label, color = Color.White, fontSize = 10.sp, maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
 }
+
+private fun darken(color: Color, amount: Float): Color = Color(
+    red = (color.red * (1 - amount)).coerceIn(0f, 1f),
+    green = (color.green * (1 - amount)).coerceIn(0f, 1f),
+    blue = (color.blue * (1 - amount)).coerceIn(0f, 1f),
+    alpha = color.alpha
+)
