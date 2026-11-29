@@ -1,6 +1,7 @@
 package com.oldos.android.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -20,12 +21,15 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.oldos.android.R
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -33,11 +37,13 @@ fun HomeScreen(os: OSState) {
     val layout = remember { HomeLayoutState() }
     val pagerState = rememberPagerState(pageCount = { layout.pages.size })
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF0B2B4A), Color(0xFF174A7A), Color(0xFF2A6A9E), Color(0xFF0A1E33))))
-    ) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        Image(
+            painter = painterResource(R.drawable.wallpaper_stars),
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Crop
+        )
         Column(Modifier.fillMaxSize()) {
             StatusBar(locked = false)
             Box(Modifier.weight(1f)) {
