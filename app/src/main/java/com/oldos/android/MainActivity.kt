@@ -34,6 +34,7 @@ fun OldOSApp() {
         when (os.screen) {
             Screen.APP -> os.goHome()
             Screen.HOME -> os.lock()
+            Screen.MULTITASKING -> os.toggleMultitasking()
             Screen.LOCK -> {}
         }
     }
