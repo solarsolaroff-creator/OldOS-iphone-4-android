@@ -91,19 +91,28 @@ fun IconCell(app: AppDef, onClick: () -> Unit, inDock: Boolean = false) {
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.width(74.dp).clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) { onClick() }
     ) {
-        Box(
-            modifier = Modifier
-                .size(60.dp)
-                .shadow(6.dp, RoundedCornerShape(14.dp), clip = false)
-                .clip(RoundedCornerShape(14.dp))
-                .background(Brush.verticalGradient(listOf(app.color, darken(app.color, 0.25f))))
-                .drawBehind {
-                    drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.08f), Color.Transparent), startY = 0f, endY = size.height * 0.55f))
-                    drawLine(Color.White.copy(alpha = 0.35f), Offset(4f, 1f), Offset(size.width - 4f, 1f), 1.5f)
-                },
-            contentAlignment = Alignment.Center
-        ) {
-            Text(app.icon, fontSize = if (app.icon.length <= 2) 20.sp else 18.sp, fontWeight = FontWeight.Bold, color = if (app.darkText) Color(0xFF333333) else Color.White, textAlign = TextAlign.Center)
+        if (app.drawable != null) {
+            Image(
+                painter = painterResource(app.drawable),
+                contentDescription = app.label,
+                modifier = Modifier.size(60.dp).shadow(6.dp, RoundedCornerShape(14.dp), clip = false).clip(RoundedCornerShape(14.dp)),
+                contentScale = ContentScale.Crop
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(60.dp)
+                    .shadow(6.dp, RoundedCornerShape(14.dp), clip = false)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Brush.verticalGradient(listOf(app.color, darken(app.color, 0.25f))))
+                    .drawBehind {
+                        drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.08f), Color.Transparent), startY = 0f, endY = size.height * 0.55f))
+                        drawLine(Color.White.copy(alpha = 0.35f), Offset(4f, 1f), Offset(size.width - 4f, 1f), 1.5f)
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(app.icon, fontSize = if (app.icon.length <= 2) 20.sp else 18.sp, fontWeight = FontWeight.Bold, color = if (app.darkText) Color(0xFF333333) else Color.White, textAlign = TextAlign.Center)
+            }
         }
         Spacer(Modifier.height(4.dp))
         Text(app.label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, style = TextStyle(shadow = Shadow(Color.Black.copy(alpha = 0.9f), Offset(0f, 2f), 2f)))

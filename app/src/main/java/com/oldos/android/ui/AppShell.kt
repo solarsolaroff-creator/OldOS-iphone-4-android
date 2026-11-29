@@ -1,5 +1,6 @@
 package com.oldos.android.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,6 +19,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -151,6 +154,6 @@ private fun GroupedList(groups: List<List<Pair<String, String?>>>, modifier: Mod
 
 @Composable private fun BottomTabs(tabs: List<String>, selected: Int) { Row(Modifier.fillMaxWidth().height(50.dp).background(Brush.verticalGradient(listOf(Color(0xFF2A2A2A), Color(0xFF111111))))) { tabs.forEachIndexed { i, t -> Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) { Text(t, color = if (i == selected) Color.White else Color(0xFF888888), fontSize = 10.sp, textAlign = TextAlign.Center) } } } }
 
-@Composable private fun GenericApp(name: String) { Column(Modifier.fillMaxSize().background(Color(0xFFEFEFF4))) { IOSNavBar(name); Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Column(horizontalAlignment = Alignment.CenterHorizontally) { val app = AppRegistry.get(name); Box(Modifier.size(90.dp).clip(RoundedCornerShape(20.dp)).background(Brush.verticalGradient(listOf(app.color, darken(app.color, 0.25f)))), contentAlignment = Alignment.Center) { Text(app.icon, fontSize = 34.sp, color = if (app.darkText) Color(0xFF333333) else Color.White) }; Spacer(Modifier.height(16.dp)); Text(name, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color(0xFF333333)); Spacer(Modifier.height(8.dp)); Text("iOS 4-style app screen", color = Color(0xFF777777), fontSize = 15.sp) } } } }
+@Composable private fun GenericApp(name: String) { Column(Modifier.fillMaxSize().background(Color(0xFFEFEFF4))) { IOSNavBar(name); Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Column(horizontalAlignment = Alignment.CenterHorizontally) { val app = AppRegistry.get(name); if (app.drawable != null) { Image(painter = painterResource(app.drawable), contentDescription = app.label, modifier = Modifier.size(90.dp).clip(RoundedCornerShape(20.dp)), contentScale = ContentScale.Crop) } else { Box(Modifier.size(90.dp).clip(RoundedCornerShape(20.dp)).background(Brush.verticalGradient(listOf(app.color, darken(app.color, 0.25f)))), contentAlignment = Alignment.Center) { Text(app.icon, fontSize = 34.sp, color = if (app.darkText) Color(0xFF333333) else Color.White) } }; Spacer(Modifier.height(16.dp)); Text(name, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color(0xFF333333)); Spacer(Modifier.height(8.dp)); Text("iOS 4-style app screen", color = Color(0xFF777777), fontSize = 15.sp) } } } }
 
 private fun darken(color: Color, amount: Float): Color = Color(red = (color.red * (1 - amount)).coerceIn(0f, 1f), green = (color.green * (1 - amount)).coerceIn(0f, 1f), blue = (color.blue * (1 - amount)).coerceIn(0f, 1f), alpha = color.alpha)
