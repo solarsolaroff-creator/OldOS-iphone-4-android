@@ -4,6 +4,7 @@ import android.view.ViewGroup
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -134,6 +135,9 @@ private fun SafariApp() {
     var urlInput by remember { mutableStateOf("https://www.google.com") }
     var currentUrl by remember { mutableStateOf("https://www.google.com") }
     var webView by remember { mutableStateOf<WebView?>(null) }
+    var canGoBack by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = canGoBack) { webView?.goBack() }
 
     Column(Modifier.fillMaxSize().background(Color(0xFFDEDEDE))) {
         Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFFCDD6DF), Color(0xFF9CAAB8)))).padding(8.dp)) {
@@ -175,6 +179,7 @@ private fun SafariApp() {
                     webViewClient = object : WebViewClient() {
                         override fun onPageFinished(view: WebView?, url: String?) {
                             if (url != null) urlInput = url
+                            canGoBack = view?.canGoBack() == true
                         }
                     }
                     webChromeClient = WebChromeClient()
@@ -225,13 +230,17 @@ private fun SmallNavBtn(text: String, onClick: () -> Unit) {
 @Composable
 private fun YouTubeApp() {
     var webView by remember { mutableStateOf<WebView?>(null) }
-    var currentUrl by remember { mutableStateOf("https://piped.video") }
+    var canGoBack by remember { mutableStateOf(false) }
+    val home = "https://piped.video"
+
+    BackHandler(enabled = canGoBack) { webView?.goBack() }
+
     Column(Modifier.fillMaxSize().background(Color.Black)) {
         IOSNavBar("YouTube")
         Row(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFF444444), Color(0xFF222222)))).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             SmallNavBtn("◀") { webView?.takeIf { it.canGoBack() }?.goBack() }
             SmallNavBtn("▶") { webView?.takeIf { it.canGoForward() }?.goForward() }
-            SmallNavBtn("Home") { currentUrl = "https://piped.video"; webView?.loadUrl(currentUrl) }
+            SmallNavBtn("Home") { webView?.loadUrl(home) }
             Spacer(Modifier.weight(1f))
             Text("Piped", color = Color(0xFFCCCCCC), fontSize = 12.sp)
         }
@@ -244,9 +253,11 @@ private fun YouTubeApp() {
                     settings.loadWithOverviewMode = true
                     settings.useWideViewPort = true
                     settings.mediaPlaybackRequiresUserGesture = false
-                    webViewClient = WebViewClient()
+                    webViewClient = object : WebViewClient() {
+                        override fun onPageFinished(view: WebView?, url: String?) { canGoBack = view?.canGoBack() == true }
+                    }
                     webChromeClient = WebChromeClient()
-                    loadUrl(currentUrl)
+                    loadUrl(home)
                     webView = this
                 }
             },

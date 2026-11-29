@@ -5,6 +5,7 @@
         android:allowBackup="true"
         android:label="OldOS"
         android:supportsRtl="true"
+        android:usesCleartextTraffic="true"
         android:theme="@style/Theme.OldOS">
         <activity
             android:name=".MainActivity"
