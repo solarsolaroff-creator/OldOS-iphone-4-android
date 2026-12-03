@@ -8,3 +8,5 @@ captures/
 .externalNativeBuild/
 .cxx/
 extra/
+
+app/src/main/assets/touchhle.apk

@@ -346,6 +346,23 @@ private fun Drawable.toBitmapSafe(w: Int, h: Int): Bitmap {
     return bmp
 }
 
+private fun installBundledTouchHLE(context: android.content.Context) {
+    try {
+        val outFile = java.io.File(context.cacheDir, "touchhle.apk")
+        context.assets.open("touchhle.apk").use { input -> outFile.outputStream().use { output -> input.copyTo(output) } }
+        val uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".fileprovider", outFile)
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+    } catch (e: Exception) {
+        Toast.makeText(context, "Не удалось установить встроенный touchHLE: ${e.message}", Toast.LENGTH_LONG).show()
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/touchHLE/touchHLE/releases/latest")))
+    }
+}
+
 @Composable
 private fun IPAImportScreen() {
     val context = LocalContext.current
@@ -391,9 +408,9 @@ private fun IPAImportScreen() {
                             val pkgs = listOf("org.touchhle.android", "com.touchhle.android")
                             val intent = pkgs.firstNotNullOfOrNull { context.packageManager.getLaunchIntentForPackage(it) }
                             if (intent != null) context.startActivity(intent)
-                            else context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/touchHLE/touchHLE/releases/latest")))
+                            else installBundledTouchHLE(context)
                         }.padding(horizontal = 14.dp, vertical = 10.dp)) {
-                            Text(if (touchhleInstalled) "Открыть touchHLE" else "Скачать touchHLE", color = Color.White, fontWeight = FontWeight.Bold)
+                            Text(if (touchhleInstalled) "Открыть touchHLE" else "Установить touchHLE", color = Color.White, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
