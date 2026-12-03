@@ -4,11 +4,16 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
+import android.net.Uri
+import android.provider.OpenableColumns
+import android.widget.Toast
 import android.view.ViewGroup
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -340,39 +345,68 @@ private fun Drawable.toBitmapSafe(w: Int, h: Int): Bitmap {
 @Composable
 private fun IPAImportScreen() {
     val context = LocalContext.current
+    val ipaVersion = IpaStore.version.intValue
     val ipaDir = remember { java.io.File(context.getExternalFilesDir(null), "ipas").apply { mkdirs() } }
-    val files = remember { ipaDir.listFiles()?.filter { it.extension.equals("ipa", true) || it.extension.equals("app", true) || it.extension.equals("zip", true) }?.sortedBy { it.name.lowercase() } ?: emptyList() }
+    val imported = remember(ipaVersion) { IpaStore.load(context) }
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) {
+            val name = queryDisplayName(context, uri) ?: "imported.ipa"
+            val dest = java.io.File(ipaDir, name)
+            runCatching {
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    dest.outputStream().use { output -> input.copyTo(output) }
+                }
+                val appName = name.substringBeforeLast('.')
+                IpaStore.add(context, ImportedIpa(appName, dest.absolutePath))
+                Toast.makeText(context, "IPA добавлен на рабочий стол: $appName", Toast.LENGTH_SHORT).show()
+            }.onFailure {
+                Toast.makeText(context, "Ошибка импорта: ${it.message}", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
 
     Column(Modifier.fillMaxSize().background(Color(0xFFD9DFE7))) {
         IOSNavBar("IPA Import")
         LazyColumn(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color.White).border(1.dp, Color(0xFFB7BFC8), RoundedCornerShape(10.dp)).padding(14.dp)) {
-                    Text("Важно про IPA", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color(0xFF111111))
-                    Spacer(Modifier.height(6.dp))
-                    Text("IPA нативно не запускается на Android. Реальный путь для старых iOS-приложений — эмулятор/HLE вроде touchHLE (ограниченная совместимость, в основном старые 32-bit приложения iPhone OS/iOS 2-4).", fontSize = 14.sp, color = Color(0xFF444444))
+                    Text("Добавить IPA на рабочий стол", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color(0xFF111111))
                     Spacer(Modifier.height(8.dp))
-                    Text("Папка для IPA:", fontWeight = FontWeight.Bold, color = Color(0xFF333333))
-                    Text(ipaDir.absolutePath, fontSize = 12.sp, color = Color(0xFF666666))
+                    Text("Выбери .ipa файл — он появится на домашнем экране OldOS как иконка.", fontSize = 14.sp, color = Color(0xFF444444))
+                    Spacer(Modifier.height(10.dp))
+                    Box(
+                        Modifier.clip(RoundedCornerShape(8.dp)).background(Brush.verticalGradient(listOf(Color(0xFF6D83A1), Color(0xFF4F6B8A)))).clickable { picker.launch(arrayOf("*/*")) }.padding(horizontal = 14.dp, vertical = 10.dp)
+                    ) { Text("Выбрать IPA", color = Color.White, fontWeight = FontWeight.Bold) }
+                    Spacer(Modifier.height(8.dp))
+                    Text("Для запуска старых iOS 4 игр нужен touchHLE (HLE/эмулятор, ограниченная совместимость). Нативно IPA на Android не запускаются.", fontSize = 12.sp, color = Color(0xFF777777))
                 }
             }
-            if (files.isEmpty()) {
-                item { Text("IPA-файлы не найдены. Положи .ipa в папку выше.", color = Color(0xFF555555), modifier = Modifier.padding(8.dp)) }
+            if (imported.isEmpty()) {
+                item { Text("Импортированных IPA пока нет.", color = Color(0xFF555555), modifier = Modifier.padding(8.dp)) }
             } else {
-                items(files) { f ->
+                items(imported) { ipa ->
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color.White).border(1.dp, Color(0xFFB7BFC8), RoundedCornerShape(10.dp)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("📦", fontSize = 24.sp)
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(f.name, fontWeight = FontWeight.Bold, color = Color(0xFF111111))
-                            Text("${f.length() / 1024} KB", fontSize = 12.sp, color = Color(0xFF777777))
+                            Text(ipa.name, fontWeight = FontWeight.Bold, color = Color(0xFF111111))
+                            Text(ipa.path, fontSize = 11.sp, color = Color(0xFF777777), maxLines = 1)
                         }
-                        Text("Импортирован", fontSize = 12.sp, color = Color(0xFF4F6B8A))
+                        Text("На рабочем столе", fontSize = 12.sp, color = Color(0xFF4F6B8A))
                     }
                 }
             }
         }
     }
+}
+
+private fun queryDisplayName(context: android.content.Context, uri: Uri): String? {
+    context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+        val idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+        if (c.moveToFirst() && idx >= 0) return c.getString(idx)
+    }
+    return uri.lastPathSegment?.substringAfterLast('/')
 }
 
 private fun darken(color: Color, amount: Float): Color = Color(red = (color.red * (1 - amount)).coerceIn(0f, 1f), green = (color.green * (1 - amount)).coerceIn(0f, 1f), blue = (color.blue * (1 - amount)).coerceIn(0f, 1f), alpha = color.alpha)

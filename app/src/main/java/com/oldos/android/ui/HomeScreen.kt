@@ -1,5 +1,8 @@
 package com.oldos.android.ui
 
+import android.content.Context
+import android.content.Intent
+import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -22,6 +25,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -34,8 +38,15 @@ import com.oldos.android.R
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HomeScreen(os: OSState) {
+    val context = LocalContext.current
+    val ipaVersion = IpaStore.version.intValue
+    val importedIpas = remember(ipaVersion) { IpaStore.load(context) }
     val layout = remember { HomeLayoutState() }
-    val pagerState = rememberPagerState(pageCount = { layout.pages.size })
+    val ipaNodes = importedIpas.map { HomeNode.App("ipa:${it.path}|${it.name}") }
+    val pages = remember(layout, importedIpas.size) {
+        if (ipaNodes.isEmpty()) layout.pages else layout.pages + listOf(ipaNodes)
+    }
+    val pagerState = rememberPagerState(pageCount = { pages.size })
 
     Box(modifier = Modifier.fillMaxSize()) {
         Image(
@@ -48,13 +59,23 @@ fun HomeScreen(os: OSState) {
             StatusBar(locked = false)
             Box(Modifier.weight(1f)) {
                 HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
-                    val nodes = layout.pages[page]
+                    val nodes = pages[page]
                     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp)) {
                         nodes.chunked(4).forEach { row ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 row.forEach { node ->
                                     when (node) {
-                                        is HomeNode.App -> IconCell(AppRegistry.get(node.id), onClick = { os.openApp(node.id) })
+                                        is HomeNode.App -> {
+                                            val id = node.id
+                                            if (id.startsWith("ipa:")) {
+                                                val payload = id.removePrefix("ipa:")
+                                                val name = payload.substringAfter("|", payload.substringAfterLast('/'))
+                                                val path = payload.substringBefore("|")
+                                                IconCell(AppDef(name, color = Color(0xFFB0B0B0), icon = "IPA", darkText = true), onClick = { launchIpa(context, path, name) })
+                                            } else {
+                                                IconCell(AppRegistry.get(id), onClick = { os.openApp(id) })
+                                            }
+                                        }
                                         is HomeNode.Folder -> FolderIcon(node, onClick = { os.openFolder = node })
                                     }
                                 }
@@ -74,9 +95,9 @@ fun HomeScreen(os: OSState) {
             }
 
             Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.Center) {
-                repeat(layout.pages.size) { i ->
+                repeat(pages.size) { i ->
                     Box(Modifier.size(7.dp).clip(CircleShape).background(if (pagerState.currentPage == i) Color.White else Color.White.copy(alpha = 0.35f)))
-                    if (i < layout.pages.size - 1) Spacer(Modifier.width(7.dp))
+                    if (i < pages.size - 1) Spacer(Modifier.width(7.dp))
                 }
             }
             Dock(apps = layout.dock.map { AppRegistry.get(it) }, onOpen = { os.openApp(it) })
@@ -205,6 +226,26 @@ private fun MultitaskingBar(os: OSState) {
             }
         }
     }
+}
+
+private fun launchIpa(context: Context, path: String, name: String) {
+    val file = java.io.File(path)
+    if (!file.exists()) {
+        Toast.makeText(context, "IPA не найден: $name", Toast.LENGTH_SHORT).show()
+        return
+    }
+    val touchhlePkgs = listOf("org.touchhle.android", "com.touchhle.android")
+    for (pkg in touchhlePkgs) {
+        val launch = context.packageManager.getLaunchIntentForPackage(pkg)
+        if (launch != null) {
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            launch.putExtra("app", path)
+            launch.putExtra("path", path)
+            context.startActivity(launch)
+            return
+        }
+    }
+    Toast.makeText(context, "Для запуска IPA нужен touchHLE. Файл: ${file.name}", Toast.LENGTH_LONG).show()
 }
 
 private fun darken(color: Color, amount: Float): Color = Color(
