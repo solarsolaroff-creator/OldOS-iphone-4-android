@@ -380,6 +380,18 @@ private fun IPAImportScreen() {
                     ) { Text("Выбрать IPA", color = Color.White, fontWeight = FontWeight.Bold) }
                     Spacer(Modifier.height(8.dp))
                     Text("Для запуска старых iOS 4 игр нужен touchHLE (HLE/эмулятор, ограниченная совместимость). Нативно IPA на Android не запускаются.", fontSize = 12.sp, color = Color(0xFF777777))
+                    Spacer(Modifier.height(10.dp))
+                    val touchhleInstalled = remember { listOf("org.touchhle.android", "com.touchhle.android").any { context.packageManager.getLaunchIntentForPackage(it) != null } }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(Modifier.clip(RoundedCornerShape(8.dp)).background(Brush.verticalGradient(listOf(Color(0xFF6D83A1), Color(0xFF4F6B8A)))).clickable {
+                            val pkgs = listOf("org.touchhle.android", "com.touchhle.android")
+                            val intent = pkgs.firstNotNullOfOrNull { context.packageManager.getLaunchIntentForPackage(it) }
+                            if (intent != null) context.startActivity(intent)
+                            else context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/touchHLE/touchHLE/releases/latest")))
+                        }.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                            Text(if (touchhleInstalled) "Открыть touchHLE" else "Скачать touchHLE", color = Color.White, fontWeight = FontWeight.Bold)
+                        }
+                    }
                 }
             }
             if (imported.isEmpty()) {
