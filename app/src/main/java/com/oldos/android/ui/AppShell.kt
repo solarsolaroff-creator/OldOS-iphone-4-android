@@ -75,6 +75,7 @@ fun AppShell(os: OSState) {
                 "Voice Memos" -> VoiceMemosApp()
                 "YouTube" -> YouTubeApp()
                 "Android Apps" -> AndroidAppsScreen()
+                "IPA Import" -> IPAImportScreen()
                 else -> GenericApp(appId)
             }
         }
@@ -334,6 +335,44 @@ private fun Drawable.toBitmapSafe(w: Int, h: Int): Bitmap {
     setBounds(0, 0, canvas.width, canvas.height)
     draw(canvas)
     return bmp
+}
+
+@Composable
+private fun IPAImportScreen() {
+    val context = LocalContext.current
+    val ipaDir = remember { java.io.File(context.getExternalFilesDir(null), "ipas").apply { mkdirs() } }
+    val files = remember { ipaDir.listFiles()?.filter { it.extension.equals("ipa", true) || it.extension.equals("app", true) || it.extension.equals("zip", true) }?.sortedBy { it.name.lowercase() } ?: emptyList() }
+
+    Column(Modifier.fillMaxSize().background(Color(0xFFD9DFE7))) {
+        IOSNavBar("IPA Import")
+        LazyColumn(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color.White).border(1.dp, Color(0xFFB7BFC8), RoundedCornerShape(10.dp)).padding(14.dp)) {
+                    Text("Важно про IPA", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color(0xFF111111))
+                    Spacer(Modifier.height(6.dp))
+                    Text("IPA нативно не запускается на Android. Реальный путь для старых iOS-приложений — эмулятор/HLE вроде touchHLE (ограниченная совместимость, в основном старые 32-bit приложения iPhone OS/iOS 2-4).", fontSize = 14.sp, color = Color(0xFF444444))
+                    Spacer(Modifier.height(8.dp))
+                    Text("Папка для IPA:", fontWeight = FontWeight.Bold, color = Color(0xFF333333))
+                    Text(ipaDir.absolutePath, fontSize = 12.sp, color = Color(0xFF666666))
+                }
+            }
+            if (files.isEmpty()) {
+                item { Text("IPA-файлы не найдены. Положи .ipa в папку выше.", color = Color(0xFF555555), modifier = Modifier.padding(8.dp)) }
+            } else {
+                items(files) { f ->
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color.White).border(1.dp, Color(0xFFB7BFC8), RoundedCornerShape(10.dp)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("📦", fontSize = 24.sp)
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(f.name, fontWeight = FontWeight.Bold, color = Color(0xFF111111))
+                            Text("${f.length() / 1024} KB", fontSize = 12.sp, color = Color(0xFF777777))
+                        }
+                        Text("Импортирован", fontSize = 12.sp, color = Color(0xFF4F6B8A))
+                    }
+                }
+            }
+        }
+    }
 }
 
 private fun darken(color: Color, amount: Float): Color = Color(red = (color.red * (1 - amount)).coerceIn(0f, 1f), green = (color.green * (1 - amount)).coerceIn(0f, 1f), blue = (color.blue * (1 - amount)).coerceIn(0f, 1f), alpha = color.alpha)
