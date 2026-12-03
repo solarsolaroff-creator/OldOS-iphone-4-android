@@ -1,5 +1,9 @@
 package com.oldos.android.ui
 
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.drawable.Drawable
 import android.view.ViewGroup
 import android.webkit.WebChromeClient
 import android.webkit.WebView
@@ -28,7 +32,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
@@ -68,6 +74,7 @@ fun AppShell(os: OSState) {
                 "Compass" -> CompassApp()
                 "Voice Memos" -> VoiceMemosApp()
                 "YouTube" -> YouTubeApp()
+                "Android Apps" -> AndroidAppsScreen()
                 else -> GenericApp(appId)
             }
         }
@@ -273,5 +280,60 @@ private fun YouTubeApp() {
 @Composable private fun BottomTabs(tabs: List<String>, selected: Int) { Row(Modifier.fillMaxWidth().height(50.dp).background(Brush.verticalGradient(listOf(Color(0xFF2A2A2A), Color(0xFF111111))))) { tabs.forEachIndexed { i, t -> Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) { Text(t, color = if (i == selected) Color.White else Color(0xFF888888), fontSize = 10.sp, textAlign = TextAlign.Center) } } } }
 
 @Composable private fun GenericApp(name: String) { Column(Modifier.fillMaxSize().background(Color(0xFFEFEFF4))) { IOSNavBar(name); Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Column(horizontalAlignment = Alignment.CenterHorizontally) { val app = AppRegistry.get(name); if (app.drawable != null) { Image(painter = painterResource(app.drawable), contentDescription = app.label, modifier = Modifier.size(90.dp).clip(RoundedCornerShape(20.dp)), contentScale = ContentScale.Crop) } else { Box(Modifier.size(90.dp).clip(RoundedCornerShape(20.dp)).background(Brush.verticalGradient(listOf(app.color, darken(app.color, 0.25f)))), contentAlignment = Alignment.Center) { Text(app.icon, fontSize = 34.sp, color = if (app.darkText) Color(0xFF333333) else Color.White) } }; Spacer(Modifier.height(16.dp)); Text(name, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color(0xFF333333)); Spacer(Modifier.height(8.dp)); Text("iOS 4-style app screen", color = Color(0xFF777777), fontSize = 15.sp) } } } }
+
+private data class AndroidAppInfo(val label: String, val packageName: String, val icon: Drawable)
+
+@Composable
+private fun AndroidAppsScreen() {
+    val context = LocalContext.current
+    val pm = context.packageManager
+    val apps = remember {
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        pm.queryIntentActivities(intent, 0)
+            .mapNotNull { ri ->
+                val pkg = ri.activityInfo?.packageName ?: return@mapNotNull null
+                val label = ri.loadLabel(pm)?.toString() ?: pkg
+                val icon = ri.loadIcon(pm)
+                AndroidAppInfo(label, pkg, icon)
+            }
+            .distinctBy { it.packageName }
+            .sortedBy { it.label.lowercase() }
+    }
+
+    Column(Modifier.fillMaxSize().background(Color(0xFFD9DFE7))) {
+        IOSNavBar("Android Apps")
+        LazyColumn(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(apps) { app ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color.White)
+                        .border(1.dp, Color(0xFFB7BFC8), RoundedCornerShape(10.dp))
+                        .clickable {
+                            pm.getLaunchIntentForPackage(app.packageName)?.let { context.startActivity(it) }
+                        }
+                        .padding(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val bmp = remember(app.packageName) { app.icon.toBitmapSafe(96, 96) }
+                    Image(bitmap = bmp.asImageBitmap(), contentDescription = app.label, modifier = Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)))
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(app.label, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color(0xFF111111))
+                        Text(app.packageName, fontSize = 11.sp, color = Color(0xFF777777), maxLines = 1)
+                    }
+                    Text("Открыть", color = Color(0xFF4F6B8A), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+
+private fun Drawable.toBitmapSafe(w: Int, h: Int): Bitmap {
+    if (this is android.graphics.drawable.BitmapDrawable && bitmap != null) return bitmap
+    val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bmp)
+    setBounds(0, 0, canvas.width, canvas.height)
+    draw(canvas)
+    return bmp
+}
 
 private fun darken(color: Color, amount: Float): Color = Color(red = (color.red * (1 - amount)).coerceIn(0f, 1f), green = (color.green * (1 - amount)).coerceIn(0f, 1f), blue = (color.blue * (1 - amount)).coerceIn(0f, 1f), alpha = color.alpha)

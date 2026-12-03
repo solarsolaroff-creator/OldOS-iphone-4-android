@@ -37,6 +37,7 @@ object AppRegistry {
         AppDef("Calculator", color = Color(0xFF333333), icon = "+", drawable = R.drawable.icon_calculator),
         AppDef("Compass", color = Color(0xFF1C1C1E), icon = "N"),
         AppDef("Voice Memos", color = Color(0xFF4EA8E6), icon = "◉", drawable = R.drawable.icon_voicememos),
+        AppDef("Android Apps", color = Color(0xFF3DDC84), icon = "🤖"),
     ).associateBy { it.id }
 
     fun get(id: String): AppDef = all[id] ?: AppDef(id, color = Color(0xFF777777), icon = "?")
@@ -56,7 +57,7 @@ data class HomeLayoutState(
             HomeNode.App("iTunes"), HomeNode.App("App Store"),
             HomeNode.App("Game Center"), HomeNode.App("Settings")
         ),
-        listOf(HomeNode.App("Contacts"))
+        listOf(HomeNode.App("Contacts"), HomeNode.App("Android Apps"))
     ),
     val dock: List<String> = listOf("Phone", "Mail", "Safari", "iPod"),
 )
