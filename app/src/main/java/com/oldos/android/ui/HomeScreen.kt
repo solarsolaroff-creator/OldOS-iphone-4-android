@@ -40,11 +40,15 @@ import com.oldos.android.R
 fun HomeScreen(os: OSState) {
     val context = LocalContext.current
     val ipaVersion = IpaStore.version.intValue
+    val androidVersion = AndroidAppStore.version.intValue
     val importedIpas = remember(ipaVersion) { IpaStore.load(context) }
+    val importedAndroid = remember(androidVersion) { AndroidAppStore.load(context) }
     val layout = remember { HomeLayoutState() }
     val ipaNodes = importedIpas.map { HomeNode.App("ipa:${it.path}|${it.name}") }
-    val pages = remember(layout, importedIpas.size) {
-        if (ipaNodes.isEmpty()) layout.pages else layout.pages + listOf(ipaNodes)
+    val androidNodes = importedAndroid.map { HomeNode.App("andapp:${it.packageName}|${it.name}") }
+    val extraNodes = androidNodes + ipaNodes
+    val pages = remember(layout, extraNodes.size, ipaVersion, androidVersion) {
+        if (extraNodes.isEmpty()) layout.pages else layout.pages + extraNodes.chunked(16)
     }
     val pagerState = rememberPagerState(pageCount = { pages.size })
 
@@ -67,13 +71,19 @@ fun HomeScreen(os: OSState) {
                                     when (node) {
                                         is HomeNode.App -> {
                                             val id = node.id
-                                            if (id.startsWith("ipa:")) {
-                                                val payload = id.removePrefix("ipa:")
-                                                val name = payload.substringAfter("|", payload.substringAfterLast('/'))
-                                                val path = payload.substringBefore("|")
-                                                IconCell(AppDef(name, color = Color(0xFFB0B0B0), icon = "IPA", darkText = true), onClick = { launchIpa(context, path, name) })
-                                            } else {
-                                                IconCell(AppRegistry.get(id), onClick = { os.openApp(id) })
+                                            when {
+                                                id.startsWith("ipa:") -> {
+                                                    val payload = id.removePrefix("ipa:")
+                                                    val name = payload.substringAfter("|", payload.substringAfterLast('/'))
+                                                    val path = payload.substringBefore("|")
+                                                    IconCell(AppDef(name, color = Color(0xFFB0B0B0), icon = "IPA", darkText = true), onClick = { launchIpa(context, path, name) })
+                                                }
+                                                id.startsWith("andapp:") -> {
+                                                    val payload = id.removePrefix("andapp:")
+                                                    val name = payload.substringAfter("|", payload)
+                                                    IconCell(AppDef(name, color = Color(0xFF7AC943), icon = "A", darkText = false), onClick = { os.openApp(id) })
+                                                }
+                                                else -> IconCell(AppRegistry.get(id), onClick = { os.openApp(id) })
                                             }
                                         }
                                         is HomeNode.Folder -> FolderIcon(node, onClick = { os.openFolder = node })

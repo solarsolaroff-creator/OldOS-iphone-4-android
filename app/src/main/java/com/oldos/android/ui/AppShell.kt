@@ -81,7 +81,10 @@ fun AppShell(os: OSState) {
                 "YouTube" -> YouTubeApp()
                 "Android Apps" -> AndroidAppsScreen()
                 "IPA Import" -> IPAImportScreen()
-                else -> GenericApp(appId)
+                else -> when {
+                    appId.startsWith("andapp:") -> SimulatedAndroidApp(appId.substringAfter("|", appId.removePrefix("andapp:")))
+                    else -> GenericApp(appId)
+                }
             }
         }
         HomeBar(onClick = { os.goHome() }, onLongClick = { os.toggleMultitasking() })
@@ -314,7 +317,8 @@ private fun AndroidAppsScreen() {
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color.White)
                         .border(1.dp, Color(0xFFB7BFC8), RoundedCornerShape(10.dp))
                         .clickable {
-                            pm.getLaunchIntentForPackage(app.packageName)?.let { context.startActivity(it) }
+                            AndroidAppStore.add(context, ImportedAndroidApp(app.label, app.packageName))
+                            Toast.makeText(context, "${app.label} добавлен на рабочий стол OldOS", Toast.LENGTH_SHORT).show()
                         }
                         .padding(10.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -326,7 +330,7 @@ private fun AndroidAppsScreen() {
                         Text(app.label, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color(0xFF111111))
                         Text(app.packageName, fontSize = 11.sp, color = Color(0xFF777777), maxLines = 1)
                     }
-                    Text("Открыть", color = Color(0xFF4F6B8A), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text("Добавить", color = Color(0xFF4F6B8A), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -419,6 +423,24 @@ private fun queryDisplayName(context: android.content.Context, uri: Uri): String
         if (c.moveToFirst() && idx >= 0) return c.getString(idx)
     }
     return uri.lastPathSegment?.substringAfterLast('/')
+}
+
+@Composable
+private fun SimulatedAndroidApp(name: String) {
+    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFFE8EEF5), Color(0xFFC9D4E0))))) {
+        IOSNavBar(name)
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
+                Box(Modifier.size(90.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFF7AC943)), contentAlignment = Alignment.Center) { Text("A", color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Bold) }
+                Spacer(Modifier.height(16.dp))
+                Text(name, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color(0xFF333333), textAlign = TextAlign.Center)
+                Spacer(Modifier.height(10.dp))
+                Text("Симулированное приложение внутри OldOS.", fontSize = 16.sp, color = Color(0xFF555555), textAlign = TextAlign.Center)
+                Spacer(Modifier.height(6.dp))
+                Text("Реальное Android-приложение не запускается на устройстве — это внутренняя оболочка OldOS.", fontSize = 13.sp, color = Color(0xFF777777), textAlign = TextAlign.Center)
+            }
+        }
+    }
 }
 
 private fun darken(color: Color, amount: Float): Color = Color(red = (color.red * (1 - amount)).coerceIn(0f, 1f), green = (color.green * (1 - amount)).coerceIn(0f, 1f), blue = (color.blue * (1 - amount)).coerceIn(0f, 1f), alpha = color.alpha)
